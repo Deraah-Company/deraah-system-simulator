@@ -1,0 +1,52 @@
+# سيميليتور نظام الأكاديمية — Docker Compose
+# التشغيل: docker compose up --build
+# ثم افتح http://localhost:8080
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-academy}
+      POSTGRES_USER: ${POSTGRES_USER:-academy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-academy}
+    volumes:
+      - academy-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-academy} -d ${POSTGRES_DB:-academy}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # قاعدة البيانات داخلية فقط (غير مكشوفة خارج الشبكة).
+    # لو احتجت الاتصال بها من جهازك أثناء التطوير أضف:
+    # ports:
+    #   - "5432:5432"
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://${POSTGRES_USER:-academy}:${POSTGRES_PASSWORD:-academy}@postgres:5432/${POSTGRES_DB:-academy}?sslmode=disable
+      UPLOAD_DIR: /app/data/uploads
+      STATIC_DIR: /app/frontend/dist
+      # حساب المشرف يُنشأ من هذه القيم عند أول تشغيل فقط.
+      # غيّر كلمة المرور في ملف .env قبل أي استخدام حقيقي.
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+      # فعّلها (true) فقط عند التشغيل خلف HTTPS.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    volumes:
+      - academy-data:/app/data
+
+volumes:
+  academy-postgres:
+    name: academy-postgres
+  academy-data:
+    name: academy-data
